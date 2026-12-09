@@ -1,0 +1,11 @@
+
+{
+  "name": "webllm-vanilla-chat",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx http-server . -p 8080 -c-1",
+    "zip": "node make-zip.mjs"
+  }
+}
