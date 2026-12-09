@@ -2,6 +2,8 @@
 export const DEFAULTS = {
   theme: "dark",
   temperature: 0.7,
+  maxTokens: 512,
+  historyMessages: 16,
   systemPrompt: "You are a helpful, knowledgeable AI assistant."
 };
 

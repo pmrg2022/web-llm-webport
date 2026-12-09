@@ -239,10 +239,14 @@ async function initializeModels() {
     ui.modelSelect.add(new Option(label, model.model_id));
   }
 
-  // Prefer a smaller model when the registry exposes memory estimates.
-  const preferred = models.find(model =>
+  // Prefer an instruction/chat model, then a smaller model for easier loading.
+  const chatModels = models.filter(model =>
+    /instruct|chat/i.test(model.model_id)
+  );
+  const candidates = chatModels.length ? chatModels : models;
+  const preferred = candidates.find(model =>
     /1B|0\.5B|1\.5B|2B/i.test(model.model_id)
-  ) || models[0];
+  ) || candidates[0];
 
   ui.modelSelect.value = preferred.model_id;
 }
@@ -337,12 +341,20 @@ async function sendMessage(text) {
   updateSendAvailability();
 
   try {
+    // Keep the system prompt and only the most recent conversation turns.
+    // The current user message is already included in this history.
+    const historyLimit = Math.max(
+      2,
+      Number(settings.historyMessages) || 16
+    );
+    const recentMessages = currentConversation.messages.slice(-historyLimit);
+
     const messages = [
       {
         role: "system",
         content: settings.systemPrompt
       },
-      ...currentConversation.messages.map(message => ({
+      ...recentMessages.map(message => ({
         role: message.role,
         content: message.content
       }))
@@ -358,8 +370,15 @@ async function sendMessage(text) {
         );
         scrollToBottom();
       },
-      { temperature: settings.temperature }
+      {
+        temperature: settings.temperature,
+        maxTokens: settings.maxTokens
+      }
     );
+
+    if (!answer.trim()) {
+      throw new Error("The model returned an empty response. Try sending the message again.");
+    }
 
     currentConversation.messages.push({
       role: "assistant",
@@ -378,8 +397,16 @@ async function sendMessage(text) {
       errorText
     );
 
-    // Do not persist an incomplete assistant response.
-    notify("Response generation failed.");
+    // Roll back the unanswered user message so the next request does not
+    // contain two consecutive user messages. The visible error stays in the UI
+    // but is not saved as part of the conversation.
+    const failedMessageIndex = currentConversation.messages.indexOf(userMessage);
+    if (failedMessageIndex !== -1) {
+      currentConversation.messages.splice(failedMessageIndex, 1);
+      saveConversation(currentConversation);
+    }
+
+    notify("Response generation failed. The unanswered message was not saved.");
   } finally {
     generating = false;
     ui.promptInput.disabled = false;

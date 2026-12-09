@@ -68,6 +68,7 @@ export async function streamResponse(
   const chunks = await engine.chat.completions.create({
     messages,
     temperature: options.temperature ?? 0.7,
+    max_tokens: options.maxTokens ?? 512,
     stream: true
   });
 
