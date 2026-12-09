@@ -17,6 +17,7 @@ import {
 
 import {
   getSettings,
+  saveSettings,
   applyTheme
 } from "./settings.js";
 
@@ -38,13 +39,101 @@ const ui = {
   progressPercent: $("progressPercent"),
   progressBar: $("progressBar"),
   toast: $("toast"),
-  sidebar: $("sidebar")
+  sidebar: $("sidebar"),
+  promptSelect: $("promptSelect"),
+  promptDialog: $("promptDialog"),
+  savedPromptList: $("savedPromptList"),
+  promptName: $("promptName"),
+  promptContent: $("promptContent"),
+  deletePrompt: $("deletePrompt"),
+  savePrompt: $("savePrompt")
 };
 
 let settings = getSettings();
 let currentConversation = null;
 let generating = false;
 let toastTimer = null;
+let editingPromptId = null;
+
+const BUILTIN_PROMPTS = [
+  {
+    id: "default",
+    name: "Default assistant",
+    content: "You are a helpful, knowledgeable AI assistant. Respond naturally, answer the user's actual question, and admit when you do not know something."
+  },
+  {
+    id: "programmer",
+    name: "Programming assistant",
+    content: "You are an experienced programming assistant. Explain concepts clearly, write correct and maintainable code, point out important assumptions, and help debug errors step by step. Keep explanations focused."
+  },
+  {
+    id: "creative",
+    name: "Creative assistant",
+    content: "You are a creative collaborator. Help brainstorm original ideas, explore alternatives, and develop concepts. Be imaginative while staying relevant to the user's request."
+  },
+  {
+    id: "concise",
+    name: "Concise assistant",
+    content: "You are a concise assistant. Answer directly using as few words as practical while still being useful and accurate. Expand when the user asks for detail."
+  }
+];
+
+function allPrompts() {
+  if (!Array.isArray(settings.customPrompts)) settings.customPrompts = [];
+  return [...BUILTIN_PROMPTS, ...settings.customPrompts];
+}
+
+function getPrompt(id) {
+  const saved = allPrompts().find(prompt => prompt.id === id);
+  if (saved) return saved;
+  // A deleted custom prompt can remain as a snapshot on older conversations.
+  if (currentConversation?.systemPromptId === id && currentConversation.systemPrompt) {
+    return {
+      id,
+      name: currentConversation.systemPromptName || "Saved conversation prompt",
+      content: currentConversation.systemPrompt
+    };
+  }
+  return BUILTIN_PROMPTS[0];
+}
+
+function ensureConversationPrompt(conversation) {
+  if (!conversation) return;
+  if (!conversation.systemPrompt) {
+    const prompt = getPrompt("default");
+    conversation.systemPromptId = prompt.id;
+    conversation.systemPromptName = prompt.name;
+    conversation.systemPrompt = prompt.content;
+    saveConversation(conversation);
+  }
+}
+
+function refreshPromptSelect() {
+  const selectedId = currentConversation?.systemPromptId || "default";
+  ui.promptSelect.innerHTML = "";
+  for (const prompt of allPrompts()) {
+    ui.promptSelect.add(new Option(prompt.name, prompt.id));
+  }
+  if (!allPrompts().some(prompt => prompt.id === selectedId) && currentConversation?.systemPrompt) {
+    ui.promptSelect.add(new Option(
+      `${currentConversation.systemPromptName || "Saved prompt"} (saved in chat)`,
+      selectedId
+    ));
+  }
+  ui.promptSelect.value = selectedId;
+}
+
+function setConversationPrompt(promptId) {
+  if (!currentConversation) currentConversation = createConversation();
+  const prompt = getPrompt(promptId);
+  currentConversation.systemPromptId = prompt.id;
+  currentConversation.systemPromptName = prompt.name;
+  currentConversation.systemPrompt = prompt.content;
+  saveConversation(currentConversation);
+  refreshPromptSelect();
+  refreshConversationList();
+  notify(`This conversation now uses: ${prompt.name}`);
+}
 
 applyTheme(settings.theme);
 
@@ -174,7 +263,9 @@ function refreshConversationList() {
       if (generating) return;
 
       currentConversation = getConversation(conversation.id);
+      ensureConversationPrompt(currentConversation);
       renderConversation();
+      refreshPromptSelect();
       refreshConversationList();
       ui.sidebar.classList.remove("open");
     });
@@ -206,8 +297,14 @@ function startNewConversation() {
   if (generating) return;
 
   currentConversation = createConversation();
+  const defaultPrompt = getPrompt("default");
+  currentConversation.systemPromptId = defaultPrompt.id;
+  currentConversation.systemPromptName = defaultPrompt.name;
+  currentConversation.systemPrompt = defaultPrompt.content;
+  saveConversation(currentConversation);
 
   renderConversation();
+  refreshPromptSelect();
   refreshConversationList();
   ui.promptInput.focus();
   ui.sidebar.classList.remove("open");
@@ -349,10 +446,11 @@ async function sendMessage(text) {
     );
     const recentMessages = currentConversation.messages.slice(-historyLimit);
 
+    ensureConversationPrompt(currentConversation);
     const messages = [
       {
         role: "system",
-        content: settings.systemPrompt
+        content: currentConversation.systemPrompt || settings.systemPrompt
       },
       ...recentMessages.map(message => ({
         role: message.role,
@@ -449,6 +547,111 @@ ui.promptInput.addEventListener("keydown", event => {
 ui.newChat.addEventListener("click", startNewConversation);
 ui.loadModel.addEventListener("click", handleLoadModel);
 
+ui.promptSelect.addEventListener("change", () => {
+  if (generating) {
+    refreshPromptSelect();
+    return;
+  }
+  setConversationPrompt(ui.promptSelect.value);
+});
+
+function renderPromptManager() {
+  ui.savedPromptList.innerHTML = "";
+  for (const prompt of allPrompts()) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `saved-prompt-item${editingPromptId === prompt.id ? " active" : ""}`;
+    button.innerHTML = `${escapeHTML(prompt.name)}<small>${prompt.id.startsWith("custom-") ? "Custom prompt" : "Built-in prompt"}</small>`;
+    button.addEventListener("click", () => loadPromptIntoEditor(prompt.id));
+    ui.savedPromptList.appendChild(button);
+  }
+}
+
+function loadPromptIntoEditor(id) {
+  const prompt = getPrompt(id);
+  editingPromptId = prompt.id.startsWith("custom-") ? prompt.id : null;
+  ui.promptName.value = prompt.name;
+  ui.promptContent.value = prompt.content;
+  const editable = Boolean(editingPromptId);
+  ui.promptName.disabled = !editable;
+  ui.promptContent.disabled = !editable;
+  ui.savePrompt.textContent = "Save changes";
+  ui.savePrompt.disabled = !editable;
+  ui.deletePrompt.disabled = !editable;
+  renderPromptManager();
+}
+
+function newCustomPrompt() {
+  editingPromptId = null;
+  ui.promptName.disabled = false;
+  ui.promptContent.disabled = false;
+  ui.promptName.value = "";
+  ui.promptContent.value = "";
+  ui.savePrompt.textContent = "Create prompt";
+  ui.savePrompt.disabled = false;
+  ui.deletePrompt.disabled = true;
+  renderPromptManager();
+  ui.promptName.focus();
+}
+
+$("managePrompts").addEventListener("click", () => {
+  renderPromptManager();
+  loadPromptIntoEditor("default");
+  ui.promptDialog.showModal();
+});
+
+$("closePromptDialog").addEventListener("click", () => ui.promptDialog.close());
+$("newPrompt").addEventListener("click", newCustomPrompt);
+
+ui.savePrompt.addEventListener("click", () => {
+  const name = ui.promptName.value.trim();
+  const content = ui.promptContent.value.trim();
+  if (!name || !content) {
+    notify("Enter both a prompt name and instructions.");
+    return;
+  }
+
+  if (editingPromptId) {
+    const existing = settings.customPrompts.find(prompt => prompt.id === editingPromptId);
+    if (!existing) return;
+    existing.name = name;
+    existing.content = content;
+  } else {
+    const prompt = { id: `custom-${crypto.randomUUID()}`, name, content };
+    settings.customPrompts.push(prompt);
+    editingPromptId = prompt.id;
+  }
+
+  saveSettings({ customPrompts: settings.customPrompts });
+  // Update the active chat only when the edited prompt is currently selected.
+  if (currentConversation?.systemPromptId === editingPromptId) {
+    const updated = getPrompt(editingPromptId);
+    currentConversation.systemPromptName = updated.name;
+    currentConversation.systemPrompt = updated.content;
+    saveConversation(currentConversation);
+  }
+  refreshPromptSelect();
+  loadPromptIntoEditor(editingPromptId);
+  notify("System prompt saved.");
+});
+
+ui.deletePrompt.addEventListener("click", () => {
+  if (!editingPromptId) return;
+  const deletedId = editingPromptId;
+  settings.customPrompts = settings.customPrompts.filter(prompt => prompt.id !== deletedId);
+  saveSettings({ customPrompts: settings.customPrompts });
+  // Existing conversations retain their saved instruction snapshot.
+  if (currentConversation?.systemPromptId === deletedId) {
+    currentConversation.systemPromptId = "default";
+    currentConversation.systemPromptName = BUILTIN_PROMPTS[0].name;
+    currentConversation.systemPrompt = BUILTIN_PROMPTS[0].content;
+    saveConversation(currentConversation);
+  }
+  refreshPromptSelect();
+  loadPromptIntoEditor("default");
+  notify("Custom prompt deleted. Existing chats keep their saved instructions.");
+});
+
 ui.modelSelect.addEventListener("change", () => {
   ui.loadModel.textContent = "Load selected model";
   setStatus("Model change pending");
@@ -491,10 +694,13 @@ async function start() {
 
   if (existing) {
     currentConversation = existing;
+    ensureConversationPrompt(currentConversation);
     renderConversation();
+    refreshPromptSelect();
     refreshConversationList();
   }
 
+  if (!existing) refreshPromptSelect();
   updateSendAvailability();
 }
 

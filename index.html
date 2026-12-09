@@ -47,6 +47,13 @@
           </select>
         </div>
         <div class="topbar-right">
+          <div class="prompt-picker">
+            <label for="promptSelect">AI PERSONALITY</label>
+            <div class="prompt-picker-controls">
+              <select id="promptSelect" aria-label="Conversation system prompt"></select>
+              <button id="managePrompts" class="small-action" type="button">Manage</button>
+            </div>
+          </div>
           <span id="engineStatus" class="status"><i></i> Not loaded</span>
           <button id="loadModel" class="load-button">Load model</button>
         </div>
@@ -101,6 +108,33 @@
       </footer>
     </main>
   </div>
+
+  <dialog id="promptDialog" class="prompt-dialog">
+    <form id="promptEditorForm" method="dialog">
+      <div class="dialog-heading">
+        <div>
+          <h2>System prompts</h2>
+          <p>Create and manage reusable AI personalities.</p>
+        </div>
+        <button type="button" id="closePromptDialog" class="dialog-close" aria-label="Close">×</button>
+      </div>
+      <div class="prompt-manager-layout">
+        <div id="savedPromptList" class="saved-prompt-list"></div>
+        <div class="prompt-editor">
+          <label for="promptName">Prompt name</label>
+          <input id="promptName" maxlength="40" placeholder="e.g. Python tutor">
+          <label for="promptContent">Instructions</label>
+          <textarea id="promptContent" rows="9" placeholder="Describe how the AI should behave..."></textarea>
+          <div class="prompt-editor-actions">
+            <button type="button" id="newPrompt" class="small-action">＋ New prompt</button>
+            <button type="button" id="deletePrompt" class="small-action danger-action" disabled>Delete</button>
+            <button type="button" id="savePrompt" class="load-button">Save prompt</button>
+          </div>
+          <p class="dialog-note">Prompts are saved in this browser. A conversation keeps its own prompt, even when you switch to another chat.</p>
+        </div>
+      </div>
+    </form>
+  </dialog>
 
   <div id="toast" class="toast hidden"></div>
 

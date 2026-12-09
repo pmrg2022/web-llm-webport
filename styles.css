@@ -399,3 +399,52 @@ textarea {
   .welcome { padding: 20px 0; }
   .composer-wrap { padding-bottom: 10px; }
 }
+
+/* System prompt picker and manager */
+.prompt-picker { display: flex; flex-direction: column; gap: 4px; min-width: 170px; }
+.prompt-picker > label { font-size: 9px; color: var(--muted); letter-spacing: 1px; }
+.prompt-picker-controls { display: flex; align-items: center; gap: 6px; }
+.prompt-picker select { max-width: 210px; min-width: 0; font-size: 12px; }
+.small-action {
+  border: 1px solid var(--border); border-radius: 7px; padding: 7px 9px;
+  background: var(--panel); color: var(--text); font-size: 11px; white-space: nowrap;
+}
+.small-action:hover { background: var(--panel-hover); }
+.prompt-dialog {
+  width: min(700px, calc(100vw - 28px)); max-width: none; max-height: min(680px, calc(100dvh - 28px));
+  padding: 22px; color: var(--text); background: var(--sidebar); border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.prompt-dialog::backdrop { background: rgba(0,0,0,.62); backdrop-filter: blur(3px); }
+.dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
+.dialog-heading h2 { margin: 0 0 5px; font-size: 19px; }
+.dialog-heading p, .dialog-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.dialog-close { border: 0; background: transparent; color: var(--muted); font-size: 25px; }
+.prompt-manager-layout { display: grid; grid-template-columns: 190px minmax(0,1fr); gap: 18px; }
+.saved-prompt-list { display: flex; flex-direction: column; gap: 5px; max-height: 390px; overflow-y: auto; }
+.saved-prompt-item { text-align: left; border: 1px solid transparent; border-radius: 7px; padding: 10px; background: transparent; color: var(--text); }
+.saved-prompt-item.active { background: var(--panel); border-color: var(--border); }
+.saved-prompt-item small { display: block; color: var(--muted); margin-top: 4px; }
+.prompt-editor { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.prompt-editor label { color: var(--muted); font-size: 11px; }
+.prompt-editor input, .prompt-editor textarea {
+  width: 100%; color: var(--text); background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px; outline: none; resize: vertical;
+}
+.prompt-editor input:focus, .prompt-editor textarea:focus { border-color: var(--accent); }
+.prompt-editor-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 5px; }
+.prompt-editor-actions .load-button { margin-left: auto; }
+.danger-action { color: #ff9292; }
+.dialog-note { margin-top: 5px; }
+@media (max-width: 900px) {
+  .topbar { padding: 9px 13px; flex-wrap: wrap; }
+  .topbar-right { flex-wrap: wrap; justify-content: flex-end; }
+  .prompt-picker { min-width: 130px; }
+  .prompt-picker select { max-width: 150px; }
+}
+@media (max-width: 560px) {
+  .prompt-manager-layout { grid-template-columns: 1fr; }
+  .saved-prompt-list { flex-direction: row; max-height: none; overflow-x: auto; }
+  .saved-prompt-item { min-width: 125px; }
+  .status { display: none; }
+}

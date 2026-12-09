@@ -4,7 +4,8 @@ export const DEFAULTS = {
   temperature: 0.7,
   maxTokens: 512,
   historyMessages: 16,
-  systemPrompt: "You are a helpful, knowledgeable AI assistant."
+  systemPrompt: "You are a helpful, knowledgeable AI assistant.",
+  customPrompts: []
 };
 
 const KEY = "webllm-vanilla-settings";
